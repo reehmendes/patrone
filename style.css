@@ -26,6 +26,84 @@ body {
   user-select: none;
 }
 
+/* ==================== PRÉ-CARREGADOR EDITORIAL (1913) ==================== */
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.85s ease;
+}
+
+body:not(.is-loading) .preloader {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.preloader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+}
+
+.preloader-top,
+.preloader-year {
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  color: rgba(245, 240, 230, 0.72);
+}
+
+.preloader-year {
+  color: var(--gold);
+}
+
+.preloader-emblem {
+  color: var(--paper);
+  animation: emblem-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes emblem-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.82; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+.preloader-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(245, 240, 230, 0.12);
+}
+
+.preloader-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(to right, var(--gold), var(--rose));
+  transition: width 0.25s ease-out;
+}
+
+.preloader-pct {
+  position: absolute;
+  right: 24px;
+  bottom: 16px;
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  color: rgba(245, 240, 230, 0.55);
+}
+
+body.is-loading .intro-overlay {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ==================== PALCO TELA CHEIA ==================== */
 .stage {
   position: fixed;

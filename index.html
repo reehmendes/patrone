@@ -13,12 +13,31 @@
     />
     <link rel="stylesheet" href="./style.css" />
   </head>
-  <body class="is-intro">
+  <body class="is-loading is-intro">
+    <!-- Pré-carregador editorial (estilo Santioni Spirits) -->
+    <div class="preloader" id="preloader" role="status" aria-live="polite">
+      <div class="preloader-inner">
+        <span class="preloader-top">CHOCOLATES PATRONE · PETRÓPOLIS</span>
+        <div class="preloader-emblem" aria-hidden="true">
+          <svg viewBox="0 0 80 80" width="68" height="68" fill="none">
+            <circle cx="40" cy="40" r="36" stroke="currentColor" stroke-width="0.75" opacity="0.45" />
+            <rect x="22" y="22" width="36" height="36" transform="rotate(45 40 40)" stroke="currentColor" stroke-width="0.9" />
+            <text x="40" y="45" text-anchor="middle" fill="currentColor" font-family="Cormorant Garamond, Georgia, serif" font-size="22" letter-spacing="2">P</text>
+          </svg>
+        </div>
+        <span class="preloader-year">DESDE 1913</span>
+      </div>
+      <div class="preloader-bar">
+        <div class="preloader-fill" id="preloader-fill"></div>
+      </div>
+      <span class="preloader-pct" id="preloader-pct">0%</span>
+    </div>
+
     <!-- Palco em tela cheia -->
     <div class="stage" id="stage">
       <!-- Imagens 2K nítidas (pousos de cada cena) -->
       <div class="media-layer still-layer" id="still-layer">
-        <img id="still-img" src="./assets/cena1.jpg" alt="Fábrica de Chocolates Patrone" />
+        <img id="still-img" src="./assets/cena1.webp" alt="Fábrica de Chocolates Patrone" />
       </div>
 
       <!-- Os 4 vídeos de transição pré-montados para scrubbing contínuo (frente e verso) -->

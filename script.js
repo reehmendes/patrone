@@ -1,23 +1,23 @@
 const SCENES = [
   {
     copy: 'FUNDADA EM <strong>1913</strong> NA RUA CORONEL VEIGA, ENTRE A NEBLINA DA SERRA IMPERIAL.',
-    image: './assets/cena1.jpg',
+    image: './assets/cena1.webp',
   },
   {
     copy: 'NO CALOR DOS <strong>TACHOS DE COBRE</strong>, A MOLDAGEM MANUAL PRESERVA UMA RECEITA CENTENÁRIA.',
-    image: './assets/cena2.jpg',
+    image: './assets/cena2.webp',
   },
   {
     copy: 'DAS <strong>BARRAS DE PISTACHE</strong> AOS BOMBONS FINOS E FRUTAS BANHADAS NO CHOCOLATE ARTESANAL.',
-    image: './assets/cena3.jpg',
+    image: './assets/cena3.webp',
   },
   {
     copy: 'TRADIÇÃO VIVA NO <strong>FESTIVAL DO CHOCOLATE</strong> E NAS RUAS DA CIDADE IMPERIAL DE PETRÓPOLIS.',
-    image: './assets/cena4.jpg',
+    image: './assets/cena4.webp',
   },
   {
     copy: '<strong>PASSAPORTE IMPERIAL</strong> · TER–SEX 8H ÀS 17H · SÁB 8H ÀS 16H · VISITE A FÁBRICA EM PETRÓPOLIS.',
-    image: './assets/cena5.jpg',
+    image: './assets/cena5.webp',
     hasCta: true,
   },
 ];
@@ -49,11 +49,62 @@ let activeSceneIndex = 0;
 let activeSegIndex = -1;
 let snapTimer = null;
 
-// Pré-carrega as 5 imagens 2K
-SCENES.forEach((s) => {
-  const pre = new Image();
-  pre.src = s.image;
-});
+const preloaderFill = document.getElementById('preloader-fill');
+const preloaderPct = document.getElementById('preloader-pct');
+
+// Pré-carrega as 5 imagens WebP + o 1º vídeo com barra de progresso real
+(function runPreloader() {
+  const totalAssets = SCENES.length + 1; // 5 imagens WebP + transicao1.mp4
+  let loaded = 0;
+  let finished = false;
+
+  function markLoaded() {
+    loaded = Math.min(totalAssets, loaded + 1);
+    const pct = Math.round((loaded / totalAssets) * 100);
+    if (preloaderFill) preloaderFill.style.width = `${pct}%`;
+    if (preloaderPct) preloaderPct.textContent = `${pct}%`;
+    if (loaded >= totalAssets) finishPreloader();
+  }
+
+  function finishPreloader() {
+    if (finished) return;
+    finished = true;
+    if (preloaderFill) preloaderFill.style.width = '100%';
+    if (preloaderPct) preloaderPct.textContent = '100%';
+    setTimeout(() => {
+      document.body.classList.remove('is-loading');
+    }, 320);
+  }
+
+  SCENES.forEach((s) => {
+    const img = new Image();
+    img.onload = markLoaded;
+    img.onerror = markLoaded;
+    img.src = s.image;
+  });
+
+  const firstVideo = videos[0];
+  if (firstVideo) {
+    if (firstVideo.readyState >= 3) {
+      markLoaded();
+    } else {
+      const done = () => {
+        firstVideo.removeEventListener('canplay', done);
+        firstVideo.removeEventListener('loadeddata', done);
+        firstVideo.removeEventListener('error', done);
+        markLoaded();
+      };
+      firstVideo.addEventListener('canplay', done);
+      firstVideo.addEventListener('loadeddata', done);
+      firstVideo.addEventListener('error', done);
+    }
+  } else {
+    markLoaded();
+  }
+
+  // Segurança: libera em no máximo 3.2s mesmo em 3G/4G lento
+  setTimeout(finishPreloader, 3200);
+})();
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
