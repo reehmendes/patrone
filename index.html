@@ -16,12 +16,17 @@
   <body class="is-intro">
     <!-- Palco em tela cheia -->
     <div class="stage" id="stage">
-      <div class="media-layer" id="still-layer">
+      <!-- Imagens 2K nítidas (pousos de cada cena) -->
+      <div class="media-layer still-layer" id="still-layer">
         <img id="still-img" src="./assets/cena1.jpg" alt="Fábrica de Chocolates Patrone" />
       </div>
 
-      <div class="media-layer video-layer" id="video-layer" aria-hidden="true">
-        <video id="transition-video" playsinline webkit-playsinline muted preload="auto"></video>
+      <!-- Os 4 vídeos de transição pré-montados para scrubbing contínuo (frente e verso) -->
+      <div class="media-layer videos-layer" id="videos-layer" aria-hidden="true">
+        <video class="scrub-video" data-seg="0" src="./assets/transicao1.mp4" playsinline webkit-playsinline muted preload="auto"></video>
+        <video class="scrub-video" data-seg="1" src="./assets/transicao2.mp4" playsinline webkit-playsinline muted preload="auto"></video>
+        <video class="scrub-video" data-seg="2" src="./assets/transicao3.mp4" playsinline webkit-playsinline muted preload="auto"></video>
+        <video class="scrub-video" data-seg="3" src="./assets/transicao4.mp4" playsinline webkit-playsinline muted preload="auto"></video>
       </div>
 
       <div class="twilight-veil" id="twilight-veil" aria-hidden="true"></div>
@@ -33,7 +38,7 @@
     <!-- Moldura editorial finíssima -->
     <div class="editorial-frame" aria-hidden="true"></div>
 
-    <!-- HUD minimalista: apenas monograma à esquerda e seletor limpo à direita -->
+    <!-- HUD minimalista -->
     <header class="hud-top">
       <button class="brand" id="btn-home" aria-label="Voltar ao início">
         <span class="brand-word">Patrone</span>
@@ -89,14 +94,14 @@
       <i></i>
     </div>
 
-    <!-- Tracinho vertical de progresso (borda direita) -->
+    <!-- Tracinho vertical contínuo de progresso -->
     <aside class="side-rail" aria-hidden="true">
       <div class="rail-track">
         <div class="rail-fill" id="rail-fill"></div>
       </div>
     </aside>
 
-    <!-- Ícone minimalista de ondas de áudio (canto inferior direito) -->
+    <!-- Ícone minimalista de ondas de áudio -->
     <button class="audio-btn" id="btn-audio" aria-label="Ativar ou silenciar som ambiente" aria-pressed="false">
       <span class="bars" aria-hidden="true">
         <i></i><i></i><i></i><i></i>

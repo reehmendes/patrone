@@ -52,18 +52,31 @@ body {
   will-change: transform, opacity, filter;
 }
 
-#still-img {
-  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), filter 1.8s ease, opacity 0.6s ease;
-}
-
-.video-layer {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.35s ease;
+.still-layer {
   z-index: 2;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
 }
 
-.video-layer.is-playing {
+.still-layer.is-hidden {
+  opacity: 0;
+}
+
+#still-img {
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), filter 1.8s ease;
+}
+
+.videos-layer {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.scrub-video {
+  opacity: 0;
+  transition: opacity 0.18s linear;
+}
+
+.scrub-video.is-active {
   opacity: 1;
 }
 
@@ -179,7 +192,6 @@ body.is-intro .twilight-veil {
   color: var(--gold);
 }
 
-/* Seletor único estilo Santioni Spirits: EXPERIÊNCIA | LOJA */
 .mode-switch {
   pointer-events: auto;
   display: inline-flex;
@@ -303,11 +315,11 @@ body:not(.is-intro) .intro-overlay {
   bottom: calc(34px + var(--safe-bottom));
   z-index: 20;
   max-width: min(390px, calc(100vw - 96px));
-  transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body.is-intro .caption,
-body.is-transitioning .caption {
+.caption.is-hidden {
   opacity: 0;
   transform: translateY(16px);
   pointer-events: none;
@@ -382,8 +394,7 @@ body.is-transitioning .caption {
   transition: opacity 0.6s ease;
 }
 
-.scroll-hint.is-hidden,
-body.is-transitioning .scroll-hint {
+.scroll-hint.is-hidden {
   opacity: 0;
 }
 
@@ -409,7 +420,7 @@ body.is-transitioning .scroll-hint {
   100% { transform: scaleY(0.2); transform-origin: bottom; opacity: 0; }
 }
 
-/* ==================== TRACINHO DE PROGRESSO (BORDA DIREITA) ==================== */
+/* ==================== TRACINHO DE PROGRESSO CONTÍNUO ==================== */
 .side-rail {
   position: fixed;
   right: 26px;
@@ -429,13 +440,13 @@ body.is-transitioning .scroll-hint {
 
 .rail-fill {
   width: 100%;
-  height: 20%;
+  height: 0%;
   background: var(--rose);
   border-radius: 99px;
-  transition: height 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: height;
 }
 
-/* ==================== ÍCONE DE ÁUDIO MINIMALISTA (CANTO INFERIOR DIREITO) ==================== */
+/* ==================== ÍCONE DE ÁUDIO MINIMALISTA ==================== */
 .audio-btn {
   position: fixed;
   right: 26px;

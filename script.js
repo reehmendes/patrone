@@ -2,35 +2,33 @@ const SCENES = [
   {
     copy: 'FUNDADA EM <strong>1913</strong> NA RUA CORONEL VEIGA, ENTRE A NEBLINA DA SERRA IMPERIAL.',
     image: './assets/cena1.jpg',
-    transitionToNext: './assets/transicao1.mp4',
   },
   {
     copy: 'NO CALOR DOS <strong>TACHOS DE COBRE</strong>, A MOLDAGEM MANUAL PRESERVA UMA RECEITA CENTENÁRIA.',
     image: './assets/cena2.jpg',
-    transitionToNext: './assets/transicao2.mp4',
   },
   {
     copy: 'DAS <strong>BARRAS DE PISTACHE</strong> AOS BOMBONS FINOS E FRUTAS BANHADAS NO CHOCOLATE ARTESANAL.',
     image: './assets/cena3.jpg',
-    transitionToNext: './assets/transicao3.mp4',
   },
   {
     copy: 'TRADIÇÃO VIVA NO <strong>FESTIVAL DO CHOCOLATE</strong> E NAS RUAS DA CIDADE IMPERIAL DE PETRÓPOLIS.',
     image: './assets/cena4.jpg',
-    transitionToNext: './assets/transicao4.mp4',
   },
   {
     copy: '<strong>PASSAPORTE IMPERIAL</strong> · TER–SEX 8H ÀS 17H · SÁB 8H ÀS 16H · VISITE A FÁBRICA EM PETRÓPOLIS.',
     image: './assets/cena5.jpg',
-    transitionToNext: null,
     hasCta: true,
   },
 ];
 
+const MAX_PROGRESS = SCENES.length - 1; // 0.0 -> 4.0
+
+const stillLayer = document.getElementById('still-layer');
 const stillImg = document.getElementById('still-img');
-const videoLayer = document.getElementById('video-layer');
-const videoEl = document.getElementById('transition-video');
+const videos = Array.from(document.querySelectorAll('.scrub-video'));
 const lightFlash = document.getElementById('light-flash');
+const narrativeEl = document.getElementById('narrative');
 const copyEl = document.getElementById('scene-copy');
 const ctaEl = document.getElementById('scene-cta');
 const railFill = document.getElementById('rail-fill');
@@ -39,164 +37,279 @@ const btnEnter = document.getElementById('btn-enter');
 const btnHome = document.getElementById('btn-home');
 const btnAudio = document.getElementById('btn-audio');
 
-let current = 0;
 let isIntro = true;
-let isTransitioning = false;
-let hasScrolledOnce = false;
-let wheelLock = 0;
+let isAutoEntering = false;
+let hasUserScrolled = false;
 
-// Pré-carrega as 5 imagens 2K em memória
+// Linha do tempo contínua (0.0 a 4.0) com inércia sedosa
+let targetProgress = 0;
+let smoothProgress = 0;
+let scrollVelocity = 0;
+let activeSceneIndex = 0;
+let activeSegIndex = -1;
+let snapTimer = null;
+
+// Pré-carrega as 5 imagens 2K
 SCENES.forEach((s) => {
   const pre = new Image();
   pre.src = s.image;
 });
 
-function updateUI(index) {
-  const scene = SCENES[index];
-  copyEl.innerHTML = scene.copy;
-  ctaEl.hidden = !scene.hasCta;
-  railFill.style.height = `${((index + 1) / SCENES.length) * 100}%`;
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
 
-  if (hasScrolledOnce || index === SCENES.length - 1) {
-    scrollHint.classList.add('is-hidden');
+function setCaptionForScene(idx) {
+  const scene = SCENES[idx];
+  if (activeSceneIndex !== idx || !copyEl.innerHTML) {
+    activeSceneIndex = idx;
+    copyEl.innerHTML = scene.copy;
+    ctaEl.hidden = !scene.hasCta;
+    stillImg.src = scene.image;
   }
 }
 
-function finishToScene(targetIndex) {
-  current = targetIndex;
-  stillImg.src = SCENES[targetIndex].image;
-  updateUI(targetIndex);
-
-  videoLayer.classList.remove('is-playing');
-  document.body.classList.remove('is-transitioning');
-  isTransitioning = false;
-
-  setTimeout(() => {
-    if (!isTransitioning) videoEl.pause();
-  }, 380);
+// Ímã gentil: se o usuário parar bem próximo de uma cena, assenta suavemente no quadro 2K exato
+function scheduleSoftSnap() {
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(() => {
+    if (isIntro || isAutoEntering) return;
+    const nearest = Math.round(targetProgress);
+    if (Math.abs(targetProgress - nearest) < 0.22) {
+      targetProgress = nearest;
+    }
+  }, 550);
 }
 
-function goToScene(targetIndex, { useVideo = true } = {}) {
-  if (targetIndex < 0 || targetIndex >= SCENES.length) return;
-  if (targetIndex === current && !isIntro) return;
-
-  if (isTransitioning) {
-    videoEl.onended = null;
-    videoEl.onerror = null;
-    finishToScene(targetIndex);
-    return;
-  }
-
-  const isForwardStep = targetIndex === current + 1;
-  const clipSrc = isForwardStep ? SCENES[current].transitionToNext : null;
-
-  if (useVideo && clipSrc) {
-    isTransitioning = true;
-    document.body.classList.add('is-transitioning');
-
-    stillImg.src = SCENES[current].image;
-    videoEl.src = clipSrc;
-    videoEl.currentTime = 0;
-    videoEl.playbackRate = 1.25;
-
-    const onReady = () => {
-      videoEl.removeEventListener('playing', onReady);
-      videoLayer.classList.add('is-playing');
-      stillImg.src = SCENES[targetIndex].image;
-    };
-    videoEl.addEventListener('playing', onReady);
-
-    videoEl.onended = () => finishToScene(targetIndex);
-    videoEl.onerror = () => finishToScene(targetIndex);
-
-    videoEl.play().catch(() => finishToScene(targetIndex));
-  } else {
-    isTransitioning = true;
-    document.body.classList.add('is-transitioning');
-    stillImg.style.opacity = '0.25';
-    setTimeout(() => {
-      stillImg.src = SCENES[targetIndex].image;
-      stillImg.style.opacity = '1';
-      finishToScene(targetIndex);
-    }, 260);
-  }
+// Libera reprodução/scrubbing dos 4 vídeos no Safari (iPad/iPhone) dentro do clique inicial
+function unlockVideosForMobile() {
+  videos.forEach((v, idx) => {
+    if (idx === 0) return; // vídeo 0 toca na entrada
+    const p = v.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        v.pause();
+        v.currentTime = 0;
+      }).catch(() => {});
+    }
+  });
 }
 
 /* ==================== ABERTURA: ACENDER AS LUZES E ENTRAR ==================== */
 btnEnter.addEventListener('click', () => {
   if (!isIntro) return;
   isIntro = false;
+  isAutoEntering = true;
   document.body.classList.remove('is-intro');
   lightFlash.classList.add('is-igniting');
-  enableAudio();
 
+  enableAudio();
+  unlockVideosForMobile();
+
+  // Breve clarão na fachada antes de entrar pela porta para o Ateliê de Cobre
   setTimeout(() => {
-    goToScene(1, { useVideo: true });
-  }, 550);
+    const v0 = videos[0];
+    if (!v0) {
+      isAutoEntering = false;
+      targetProgress = 1;
+      return;
+    }
+    videos.forEach((v, i) => v.classList.toggle('is-active', i === 0));
+    activeSegIndex = 0;
+    v0.currentTime = 0;
+    v0.playbackRate = 1.25;
+
+    const onPlaying = () => {
+      v0.removeEventListener('playing', onPlaying);
+      stillLayer.classList.add('is-hidden');
+      narrativeEl.classList.add('is-hidden');
+    };
+    v0.addEventListener('playing', onPlaying);
+
+    const finishIntro = () => {
+      if (!isAutoEntering) return;
+      isAutoEntering = false;
+      v0.pause();
+      targetProgress = 1;
+      smoothProgress = 1;
+      setCaptionForScene(1);
+      stillLayer.classList.remove('is-hidden');
+      narrativeEl.classList.remove('is-hidden');
+    };
+
+    v0.onended = finishIntro;
+    v0.onerror = finishIntro;
+    v0.play().catch(finishIntro);
+  }, 480);
 });
 
 btnHome.addEventListener('click', () => {
   if (isIntro) return;
-  goToScene(0, { useVideo: false });
+  cancelAutoEnter();
+  targetProgress = 0;
 });
 
-/* ==================== GESTOS NATURAIS: SCROLL, SWIPE E TECLADO ==================== */
+function cancelAutoEnter() {
+  if (!isAutoEntering) return;
+  isAutoEntering = false;
+  videos[0].pause();
+  videos[0].onended = null;
+}
+
+/* ==================== CONTROLE CONTÍNUO: MOUSE, TOUCH E TECLADO ==================== */
+function onUserScrollDelta(delta) {
+  if (isIntro) return;
+  cancelAutoEnter();
+  if (!hasUserScrolled) {
+    hasUserScrolled = true;
+    scrollHint.classList.add('is-hidden');
+  }
+  targetProgress = clamp(targetProgress + delta, 0, MAX_PROGRESS);
+  scheduleSoftSnap();
+}
+
+// Mouse wheel / Trackpad (contínuo e proporcional à força da rolagem)
 window.addEventListener(
   'wheel',
   (e) => {
     if (isIntro) return;
-    const now = Date.now();
-    if (now - wheelLock < 650 || Math.abs(e.deltaY) < 18) return;
-    wheelLock = now;
-    hasScrolledOnce = true;
-    scrollHint.classList.add('is-hidden');
-    if (e.deltaY > 0) goToScene(current + 1, { useVideo: true });
-    else goToScene(current - 1, { useVideo: false });
+    const normalized = clamp(e.deltaY, -140, 140) * 0.00145;
+    onUserScrollDelta(normalized);
   },
   { passive: true }
 );
 
-window.addEventListener('keydown', (e) => {
-  if (isIntro) {
-    if (e.key === 'Enter' || e.key === ' ') btnEnter.click();
-    return;
-  }
-  if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
-    hasScrolledOnce = true;
-    scrollHint.classList.add('is-hidden');
-    goToScene(current + 1, { useVideo: true });
-  } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-    goToScene(current - 1, { useVideo: false });
-  }
-});
-
-let touchStartY = 0;
+// Touch drag contínuo (iPad e Celular)
+let lastTouchY = null;
 window.addEventListener(
   'touchstart',
   (e) => {
-    touchStartY = e.touches[0].clientY;
+    lastTouchY = e.touches[0].clientY;
+  },
+  { passive: true }
+);
+
+window.addEventListener(
+  'touchmove',
+  (e) => {
+    if (isIntro || lastTouchY === null) return;
+    const currentY = e.touches[0].clientY;
+    const dy = lastTouchY - currentY;
+    lastTouchY = currentY;
+    onUserScrollDelta(dy * 0.0028);
   },
   { passive: true }
 );
 
 window.addEventListener(
   'touchend',
-  (e) => {
-    if (isIntro) return;
-    const dy = touchStartY - e.changedTouches[0].clientY;
-    if (Math.abs(dy) < 42) return;
-    hasScrolledOnce = true;
-    scrollHint.classList.add('is-hidden');
-    if (dy > 0) goToScene(current + 1, { useVideo: true });
-    else goToScene(current - 1, { useVideo: false });
+  () => {
+    lastTouchY = null;
+    scheduleSoftSnap();
   },
   { passive: true }
 );
 
+// Teclado (avança/volta 1 capítulo suavemente)
+window.addEventListener('keydown', (e) => {
+  if (isIntro) {
+    if (e.key === 'Enter' || e.key === ' ') btnEnter.click();
+    return;
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
+    cancelAutoEnter();
+    hasUserScrolled = true;
+    scrollHint.classList.add('is-hidden');
+    targetProgress = clamp(Math.floor(targetProgress + 0.05) + 1, 0, MAX_PROGRESS);
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+    cancelAutoEnter();
+    targetProgress = clamp(Math.ceil(targetProgress - 0.05) - 1, 0, MAX_PROGRESS);
+  }
+});
+
+/* ==================== LOOP PRINCIPAL 60FPS (LERP + SCRUBBING) ==================== */
+let lastFrameTime = performance.now();
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+
+  if (!isIntro) {
+    if (isAutoEntering) {
+      // Sincroniza progresso com o vídeo de abertura tocando nativamente
+      const v0 = videos[0];
+      if (v0.duration > 0) {
+        smoothProgress = clamp(v0.currentTime / v0.duration, 0, 1);
+        targetProgress = smoothProgress;
+      }
+      scrollVelocity = 0.45;
+    } else {
+      // Amortecimento exponencial sedoso (estilo Lenis)
+      const prev = smoothProgress;
+      const ease = 1 - Math.exp(-7.5 * dt);
+      smoothProgress += (targetProgress - smoothProgress) * ease;
+      if (Math.abs(targetProgress - smoothProgress) < 0.0005) {
+        smoothProgress = targetProgress;
+      }
+      scrollVelocity = (smoothProgress - prev) / Math.max(dt, 0.001);
+
+      renderTimeline(smoothProgress);
+    }
+
+    // Barra lateral contínua (0% a 100%)
+    railFill.style.height = `${(smoothProgress / MAX_PROGRESS) * 100}%`;
+  }
+
+  requestAnimationFrame(tick);
+}
+
+function renderTimeline(progress) {
+  const nearest = Math.round(progress);
+  const distToNearest = Math.abs(progress - nearest);
+  const isAtStill = distToNearest < 0.035;
+
+  // Atualiza legenda e imagem 2K quando perto de uma cena
+  if (distToNearest < 0.18) {
+    setCaptionForScene(nearest);
+    narrativeEl.classList.remove('is-hidden');
+  } else {
+    narrativeEl.classList.add('is-hidden');
+  }
+
+  if (isAtStill) {
+    stillLayer.classList.remove('is-hidden');
+  } else {
+    stillLayer.classList.add('is-hidden');
+  }
+
+  // Determina qual dos 4 vídeos (0..3) corresponde ao trecho atual
+  const seg = Math.min(videos.length - 1, Math.max(0, Math.floor(progress)));
+  const frac = clamp(progress - seg, 0, 1);
+
+  if (activeSegIndex !== seg) {
+    activeSegIndex = seg;
+    videos.forEach((v, i) => {
+      v.classList.toggle('is-active', i === seg);
+      if (i !== seg && !v.paused) v.pause();
+    });
+  }
+
+  const vid = videos[seg];
+  if (vid && vid.readyState >= 1 && vid.duration > 0) {
+    const desiredTime = clamp(frac * vid.duration, 0, Math.max(0, vid.duration - 0.04));
+    // Só atualiza o frame se houver diferença real e o decoder não estiver ocupado
+    if (!vid.seeking && Math.abs(vid.currentTime - desiredTime) > 0.025) {
+      vid.currentTime = desiredTime;
+    }
+  }
+}
+
+requestAnimationFrame(tick);
+
 /* ==================== PARALAXE 2.5D COM O MOUSE ==================== */
 if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   window.addEventListener('pointermove', (e) => {
-    if (isIntro || isTransitioning || e.pointerType !== 'mouse') return;
+    if (isIntro || isAutoEntering || e.pointerType !== 'mouse') return;
     const nx = e.clientX / window.innerWidth - 0.5;
     const ny = e.clientY / window.innerHeight - 0.5;
     stillImg.style.transform = `scale(1.075) translate(${(-nx * 18).toFixed(1)}px, ${(-ny * 12).toFixed(1)}px)`;
@@ -264,7 +377,7 @@ btnAudio.addEventListener('click', () => {
   else enableAudio();
 });
 
-/* ==================== POEIRA DOURADA SUTIL ==================== */
+/* ==================== POEIRA DOURADA REATIVA À VELOCIDADE DO SCROLL ==================== */
 (function initDust() {
   const canvas = document.getElementById('dust-canvas');
   const ctx = canvas.getContext('2d');
@@ -276,9 +389,9 @@ btnAudio.addEventListener('click', () => {
   let motes = [];
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  const spawn = (anywhere) => ({
+  const spawn = (anywhere, atTop = false) => ({
     x: Math.random() * w,
-    y: anywhere ? Math.random() * h : h + 10,
+    y: anywhere ? Math.random() * h : atTop ? -10 : h + 10,
     r: Math.pow(Math.random(), 2.8) * 2.2 + 0.4,
     vy: Math.random() * 0.22 + 0.06,
     vx: (Math.random() - 0.5) * 0.14,
@@ -299,10 +412,12 @@ btnAudio.addEventListener('click', () => {
   function frame(t) {
     ctx.clearRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'lighter';
+    const boost = clamp(scrollVelocity * 3.2, -5, 5);
     for (const m of motes) {
-      m.y -= m.vy;
+      m.y -= m.vy + boost * (0.4 + m.r * 0.35);
       m.x += m.vx + Math.sin(t * 0.0005 + m.phase) * 0.14;
-      if (m.y < -12) Object.assign(m, spawn(false));
+      if (m.y < -14) Object.assign(m, spawn(false, false));
+      else if (m.y > h + 14) Object.assign(m, spawn(false, true));
       const twinkle = 0.6 + 0.4 * Math.sin(t * 0.002 + m.phase * 3);
       const radius = m.r * 4.5;
       const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, radius);
@@ -322,4 +437,4 @@ btnAudio.addEventListener('click', () => {
   requestAnimationFrame(frame);
 })();
 
-updateUI(0);
+setCaptionForScene(0);
