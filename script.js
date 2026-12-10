@@ -1,70 +1,51 @@
 const SCENES = [
   {
-    kicker: 'CAPÍTULO 01 · O LIMIAR',
-    title: 'Chocolates Patrone',
-    copy: 'Fundada em <strong>1913</strong> na Rua Coronel Veiga, entre as montanhas e a neblina de Petrópolis.',
+    copy: 'FUNDADA EM <strong>1913</strong> NA RUA CORONEL VEIGA, ENTRE A NEBLINA DA SERRA IMPERIAL.',
     image: './assets/cena1.jpg',
     transitionToNext: './assets/transicao1.mp4',
   },
   {
-    kicker: 'CAPÍTULO 02 · A MANUFATURA',
-    title: 'O Ateliê de Cobre',
-    copy: 'No calor dos <strong>tachos de cobre</strong>, a moldagem manual preserva uma receita centenária através das gerações.',
+    copy: 'NO CALOR DOS <strong>TACHOS DE COBRE</strong>, A MOLDAGEM MANUAL PRESERVA UMA RECEITA CENTENÁRIA.',
     image: './assets/cena2.jpg',
     transitionToNext: './assets/transicao2.mp4',
   },
   {
-    kicker: 'CAPÍTULO 03 · CLÁSSICOS & NOVIDADES',
-    title: 'A Alquimia dos Sabores',
-    copy: 'Das <strong>barras recheadas de pistache</strong> aos bombons finos, damascos e castanhas banhadas no chocolate artesanal.',
+    copy: 'DAS <strong>BARRAS DE PISTACHE</strong> AOS BOMBONS FINOS E FRUTAS BANHADAS NO CHOCOLATE ARTESANAL.',
     image: './assets/cena3.jpg',
     transitionToNext: './assets/transicao3.mp4',
   },
   {
-    kicker: 'CAPÍTULO 04 · CIDADE IMPERIAL',
-    title: 'Festival do Chocolate',
-    copy: 'Tradição viva nas ruas de <strong>Petrópolis</strong>, celebrando o Festival do Chocolate, a Páscoa e o Natal Imperial.',
+    copy: 'TRADIÇÃO VIVA NO <strong>FESTIVAL DO CHOCOLATE</strong> E NAS RUAS DA CIDADE IMPERIAL DE PETRÓPOLIS.',
     image: './assets/cena4.jpg',
     transitionToNext: './assets/transicao4.mp4',
   },
   {
-    kicker: 'CAPÍTULO 05 · O CONVITE',
-    title: 'Passaporte Imperial',
-    copy: '<strong>Ter–Sex 8h às 17h · Sáb 8h às 16h</strong>. Visite nossa loja histórica, carimbe seu passaporte ou peça online.',
+    copy: '<strong>PASSAPORTE IMPERIAL</strong> · TER–SEX 8H ÀS 17H · SÁB 8H ÀS 16H · VISITE A FÁBRICA EM PETRÓPOLIS.',
     image: './assets/cena5.jpg',
     transitionToNext: null,
     hasCta: true,
   },
 ];
 
-// Referências do DOM
 const stillImg = document.getElementById('still-img');
 const videoLayer = document.getElementById('video-layer');
 const videoEl = document.getElementById('transition-video');
 const lightFlash = document.getElementById('light-flash');
-const kickerEl = document.getElementById('scene-kicker');
-const counterEl = document.getElementById('scene-counter');
-const titleEl = document.getElementById('scene-title');
 const copyEl = document.getElementById('scene-copy');
 const ctaEl = document.getElementById('scene-cta');
 const railFill = document.getElementById('rail-fill');
-const scrollCue = document.getElementById('scroll-cue');
-const navButtons = Array.from(document.querySelectorAll('.chapter-switcher button'));
+const scrollHint = document.getElementById('scroll-hint');
 const btnEnter = document.getElementById('btn-enter');
 const btnHome = document.getElementById('btn-home');
-const btnPrev = document.getElementById('btn-prev');
-const btnNext = document.getElementById('btn-next');
-const btnFilm = document.getElementById('btn-film');
-const btnFilmLabel = document.getElementById('btn-film-label');
 const btnAudio = document.getElementById('btn-audio');
 
 let current = 0;
 let isIntro = true;
 let isTransitioning = false;
-let filmMode = false;
+let hasScrolledOnce = false;
 let wheelLock = 0;
 
-// Pré-carrega as 5 imagens 2K em memória para troca instantânea
+// Pré-carrega as 5 imagens 2K em memória
 SCENES.forEach((s) => {
   const pre = new Image();
   pre.src = s.image;
@@ -72,19 +53,13 @@ SCENES.forEach((s) => {
 
 function updateUI(index) {
   const scene = SCENES[index];
-  kickerEl.textContent = scene.kicker;
-  counterEl.textContent = `${String(index + 1).padStart(2, '0')} / ${String(SCENES.length).padStart(2, '0')}`;
-  titleEl.textContent = scene.title;
   copyEl.innerHTML = scene.copy;
   ctaEl.hidden = !scene.hasCta;
-
-  navButtons.forEach((btn, i) => btn.classList.toggle('is-active', i === index));
   railFill.style.height = `${((index + 1) / SCENES.length) * 100}%`;
 
-  btnPrev.disabled = index === 0;
-  btnNext.disabled = index === SCENES.length - 1;
-  scrollCue.textContent =
-    index === SCENES.length - 1 ? 'FIM DA JORNADA · REPLAY NO TOPO' : 'ROLE OU DESLIZE PARA AVANÇAR';
+  if (hasScrolledOnce || index === SCENES.length - 1) {
+    scrollHint.classList.add('is-hidden');
+  }
 }
 
 function finishToScene(targetIndex) {
@@ -97,27 +72,14 @@ function finishToScene(targetIndex) {
   isTransitioning = false;
 
   setTimeout(() => {
-    if (!isTransitioning) {
-      videoEl.pause();
-    }
+    if (!isTransitioning) videoEl.pause();
   }, 380);
-
-  if (filmMode) {
-    if (current < SCENES.length - 1) {
-      setTimeout(() => {
-        if (filmMode) goToScene(current + 1);
-      }, 900);
-    } else {
-      stopFilmMode();
-    }
-  }
 }
 
 function goToScene(targetIndex, { useVideo = true } = {}) {
   if (targetIndex < 0 || targetIndex >= SCENES.length) return;
   if (targetIndex === current && !isIntro) return;
 
-  // Se já estiver em transição e o usuário insistir, pula suavemente para o destino
   if (isTransitioning) {
     videoEl.onended = null;
     videoEl.onerror = null;
@@ -132,17 +94,14 @@ function goToScene(targetIndex, { useVideo = true } = {}) {
     isTransitioning = true;
     document.body.classList.add('is-transitioning');
 
-    // Já prepara o texto e indicador do próximo capítulo para o pouso
     stillImg.src = SCENES[current].image;
-
     videoEl.src = clipSrc;
     videoEl.currentTime = 0;
-    videoEl.playbackRate = filmMode ? 1.0 : 1.25;
+    videoEl.playbackRate = 1.25;
 
     const onReady = () => {
       videoEl.removeEventListener('playing', onReady);
       videoLayer.classList.add('is-playing');
-      // Troca a imagem por baixo já para o quadro final, garantindo pouso sem piscada
       stillImg.src = SCENES[targetIndex].image;
     };
     videoEl.addEventListener('playing', onReady);
@@ -150,12 +109,8 @@ function goToScene(targetIndex, { useVideo = true } = {}) {
     videoEl.onended = () => finishToScene(targetIndex);
     videoEl.onerror = () => finishToScene(targetIndex);
 
-    videoEl.play().catch(() => {
-      // Fallback elegante caso algum navegador bloqueie o vídeo
-      finishToScene(targetIndex);
-    });
+    videoEl.play().catch(() => finishToScene(targetIndex));
   } else {
-    // Troca editorial limpa ao voltar ou pular capítulos pelo menu
     isTransitioning = true;
     document.body.classList.add('is-transitioning');
     stillImg.style.opacity = '0.25';
@@ -167,78 +122,25 @@ function goToScene(targetIndex, { useVideo = true } = {}) {
   }
 }
 
-function stopFilmMode() {
-  filmMode = false;
-  btnFilm.classList.remove('is-active');
-  btnFilmLabel.textContent = 'FILME';
-}
-
 /* ==================== ABERTURA: ACENDER AS LUZES E ENTRAR ==================== */
 btnEnter.addEventListener('click', () => {
   if (!isIntro) return;
   isIntro = false;
   document.body.classList.remove('is-intro');
-
-  // Ativa o clarão dourado quente e o som ambiente
   lightFlash.classList.add('is-igniting');
   enableAudio();
 
-  // Breve respiro para ver a fachada acender antes de entrar pela porta para a Cena 2
   setTimeout(() => {
     goToScene(1, { useVideo: true });
   }, 550);
 });
 
 btnHome.addEventListener('click', () => {
-  stopFilmMode();
   if (isIntro) return;
   goToScene(0, { useVideo: false });
 });
 
-/* ==================== CONTROLES DE NAVEGAÇÃO ==================== */
-navButtons.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    stopFilmMode();
-    if (isIntro) {
-      isIntro = false;
-      document.body.classList.remove('is-intro');
-    }
-    const target = Number(btn.dataset.goto);
-    goToScene(target, { useVideo: target === current + 1 });
-  });
-});
-
-btnNext.addEventListener('click', () => {
-  stopFilmMode();
-  goToScene(current + 1, { useVideo: true });
-});
-
-btnPrev.addEventListener('click', () => {
-  stopFilmMode();
-  goToScene(current - 1, { useVideo: false });
-});
-
-btnFilm.addEventListener('click', () => {
-  if (filmMode) {
-    stopFilmMode();
-    return;
-  }
-  filmMode = true;
-  btnFilm.classList.add('is-active');
-  btnFilmLabel.textContent = 'PARAR';
-  if (isIntro) {
-    isIntro = false;
-    document.body.classList.remove('is-intro');
-  }
-  if (current === SCENES.length - 1) {
-    current = 0;
-    stillImg.src = SCENES[0].image;
-    updateUI(0);
-  }
-  goToScene(current + 1, { useVideo: true });
-});
-
-/* ==================== SCROLL (MOUSE), TECLADO E SWIPE (iPad/Celular) ==================== */
+/* ==================== GESTOS NATURAIS: SCROLL, SWIPE E TECLADO ==================== */
 window.addEventListener(
   'wheel',
   (e) => {
@@ -246,7 +148,8 @@ window.addEventListener(
     const now = Date.now();
     if (now - wheelLock < 650 || Math.abs(e.deltaY) < 18) return;
     wheelLock = now;
-    stopFilmMode();
+    hasScrolledOnce = true;
+    scrollHint.classList.add('is-hidden');
     if (e.deltaY > 0) goToScene(current + 1, { useVideo: true });
     else goToScene(current - 1, { useVideo: false });
   },
@@ -259,10 +162,10 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
-    stopFilmMode();
+    hasScrolledOnce = true;
+    scrollHint.classList.add('is-hidden');
     goToScene(current + 1, { useVideo: true });
   } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-    stopFilmMode();
     goToScene(current - 1, { useVideo: false });
   }
 });
@@ -282,7 +185,8 @@ window.addEventListener(
     if (isIntro) return;
     const dy = touchStartY - e.changedTouches[0].clientY;
     if (Math.abs(dy) < 42) return;
-    stopFilmMode();
+    hasScrolledOnce = true;
+    scrollHint.classList.add('is-hidden');
     if (dy > 0) goToScene(current + 1, { useVideo: true });
     else goToScene(current - 1, { useVideo: false });
   },
@@ -310,7 +214,6 @@ function buildAudio() {
   masterGain.gain.value = 0;
   masterGain.connect(audioCtx.destination);
 
-  // Ruído morno filtrado (som suave de ateliê/serra)
   const len = audioCtx.sampleRate * 4;
   const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
   const data = buf.getChannelData(0);
@@ -330,7 +233,6 @@ function buildAudio() {
   noise.connect(filter).connect(ng).connect(masterGain);
   noise.start();
 
-  // Acorde quente suave
   [110, 164.81, 220].forEach((freq, i) => {
     const osc = audioCtx.createOscillator();
     osc.type = 'sine';
@@ -362,7 +264,7 @@ btnAudio.addEventListener('click', () => {
   else enableAudio();
 });
 
-/* ==================== POEIRA DOURADA SUTIL (CANVAS 2D) ==================== */
+/* ==================== POEIRA DOURADA SUTIL ==================== */
 (function initDust() {
   const canvas = document.getElementById('dust-canvas');
   const ctx = canvas.getContext('2d');
@@ -390,7 +292,7 @@ btnAudio.addEventListener('click', () => {
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = Math.min(65, Math.max(24, Math.round((w * h) / 24000)));
+    const count = Math.min(60, Math.max(24, Math.round((w * h) / 26000)));
     motes = Array.from({ length: count }, () => spawn(true));
   }
 
@@ -420,5 +322,4 @@ btnAudio.addEventListener('click', () => {
   requestAnimationFrame(frame);
 })();
 
-// Estado inicial
 updateUI(0);

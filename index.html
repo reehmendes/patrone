@@ -14,139 +14,94 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body class="is-intro">
-    <!-- Palco em tela cheia (imagens 2K + vídeos de transição + atmosfera) -->
+    <!-- Palco em tela cheia -->
     <div class="stage" id="stage">
-      <!-- Camada de imagens 2K (paradas com paralaxe 2.5D) -->
       <div class="media-layer" id="still-layer">
         <img id="still-img" src="./assets/cena1.jpg" alt="Fábrica de Chocolates Patrone" />
       </div>
 
-      <!-- Camada de vídeo de transição (Frames to Video) -->
       <div class="media-layer video-layer" id="video-layer" aria-hidden="true">
         <video id="transition-video" playsinline webkit-playsinline muted preload="auto"></video>
       </div>
 
-      <!-- Véu de penumbra da abertura (apaga ao acender as luzes) -->
       <div class="twilight-veil" id="twilight-veil" aria-hidden="true"></div>
-
-      <!-- Clarão quente ao acender as luzes -->
       <div class="light-flash" id="light-flash" aria-hidden="true"></div>
-
-      <!-- Vinheta sutil + grão editorial -->
       <div class="vignette" aria-hidden="true"></div>
-
-      <!-- Poeira dourada em primeiro plano (Canvas 2D leve) -->
       <canvas id="dust-canvas" aria-hidden="true"></canvas>
     </div>
 
-    <!-- Moldura editorial fina (estilo Santioni Spirits) -->
+    <!-- Moldura editorial finíssima -->
     <div class="editorial-frame" aria-hidden="true"></div>
 
-    <!-- Cabeçalho fixo minimalista -->
+    <!-- HUD minimalista: apenas monograma à esquerda e seletor limpo à direita -->
     <header class="hud-top">
       <button class="brand" id="btn-home" aria-label="Voltar ao início">
-        <span class="brand-crest" aria-hidden="true">P</span>
-        <span class="brand-text">
-          <strong>PATRONE</strong>
-          <small>DESDE 1913 · PETRÓPOLIS</small>
-        </span>
+        <span class="brand-word">Patrone</span>
+        <span class="brand-year">1913</span>
       </button>
 
-      <nav class="chapter-switcher" aria-label="Capítulos da história">
-        <button data-goto="0" class="is-active">01</button>
-        <button data-goto="1">02</button>
-        <button data-goto="2">03</button>
-        <button data-goto="3">04</button>
-        <button data-goto="4">05</button>
+      <nav class="mode-switch" aria-label="Navegação principal">
+        <span class="mode-active">EXPERIÊNCIA</span>
+        <span class="mode-sep" aria-hidden="true"></span>
+        <a href="https://chocolatespatrone.lojavirtualnuvem.com.br" target="_blank" rel="noreferrer" class="mode-link">
+          LOJA
+        </a>
       </nav>
-
-      <div class="hud-actions">
-        <button class="pill-btn" id="btn-film" title="Assistir toda a jornada em sequência">
-          <span class="dot"></span>
-          <span id="btn-film-label">FILME</span>
-        </button>
-      </div>
     </header>
 
-    <!-- Tela de Abertura na Penumbra (antes do clique inicial) -->
+    <!-- Abertura na penumbra -->
     <section class="intro-overlay" id="intro-overlay" aria-label="Abertura">
       <div class="intro-card">
-        <span class="intro-badge">FÁBRICA DE CHOCOLATES · PETRÓPOLIS · 1913</span>
+        <span class="intro-badge">PETRÓPOLIS · DESDE 1913</span>
         <h1>Patrone</h1>
         <p class="intro-lead">
           Na neblina da Rua Coronel Veiga, uma fábrica centenária aguarda o seu passo.
         </p>
-        <button class="enter-btn" id="btn-enter">
-          <span class="enter-glow" aria-hidden="true"></span>
-          <span>ACENDER AS LUZES E ENTRAR</span>
-        </button>
-        <span class="intro-hint">Experiência interativa · Recomendado com som</span>
+        <button class="enter-btn" id="btn-enter">ACENDER AS LUZES E ENTRAR</button>
       </div>
     </section>
 
-    <!-- Caixa Narrativa da Cena Atual (estilo Graphic Novel) -->
-    <article class="narrative" id="narrative" aria-live="polite">
-      <div class="narrative-box">
-        <div class="narrative-meta">
-          <span class="kicker" id="scene-kicker">CAPÍTULO 01 · O LIMIAR</span>
-          <span class="counter" id="scene-counter">01 / 05</span>
-        </div>
-        <h2 id="scene-title">Chocolates Patrone</h2>
-        <p id="scene-copy">
-          Fundada em <strong>1913</strong> na Rua Coronel Veiga, entre as montanhas e a neblina da Serra Imperial.
+    <!-- Legenda narrativa enxuta (estilo graphic novel / Santioni) -->
+    <article class="caption" id="narrative" aria-live="polite">
+      <div class="caption-box">
+        <p class="caption-text" id="scene-copy">
+          FUNDADA EM <strong>1913</strong> NA RUA CORONEL VEIGA, ENTRE A NEBLINA DA SERRA IMPERIAL.
         </p>
-
-        <!-- Ações extras apenas na Cena 5 -->
-        <div class="cta-row" id="scene-cta" hidden>
-          <a
-            href="https://chocolatespatrone.lojavirtualnuvem.com.br"
-            target="_blank"
-            rel="noreferrer"
-            class="cta-primary"
-          >
-            LOJA VIRTUAL
-          </a>
+        <div class="caption-links" id="scene-cta" hidden>
+          <a href="https://chocolatespatrone.lojavirtualnuvem.com.br" target="_blank" rel="noreferrer">Loja Virtual ↗</a>
+          <span>·</span>
           <a
             href="https://www.google.com/maps/search/?api=1&query=Chocolates+Patrone+Rua+Coronel+Veiga+Petr%C3%B3polis"
             target="_blank"
             rel="noreferrer"
-            class="cta-secondary"
           >
-            COMO CHEGAR
+            Petrópolis (Mapa)
           </a>
-          <a
-            href="https://www.instagram.com/chocolatespatrone/"
-            target="_blank"
-            rel="noreferrer"
-            class="cta-secondary"
-          >
-            INSTAGRAM
-          </a>
+          <span>·</span>
+          <a href="https://www.instagram.com/chocolatespatrone/" target="_blank" rel="noreferrer">Instagram</a>
         </div>
       </div>
     </article>
 
-    <!-- Barra de progresso lateral direita -->
+    <!-- Dica sutil de scroll (desaparece após o primeiro gesto) -->
+    <div class="scroll-hint" id="scroll-hint" aria-hidden="true">
+      <span>ROLE</span>
+      <i></i>
+    </div>
+
+    <!-- Tracinho vertical de progresso (borda direita) -->
     <aside class="side-rail" aria-hidden="true">
       <div class="rail-track">
         <div class="rail-fill" id="rail-fill"></div>
       </div>
     </aside>
 
-    <!-- Controles inferiores (Anterior / Próxima + Áudio) -->
-    <footer class="hud-bottom">
-      <div class="step-controls">
-        <button class="step-btn" id="btn-prev" aria-label="Cena anterior">← ANTERIOR</button>
-        <span class="scroll-cue" id="scroll-cue">ROLE OU DESLIZE PARA AVANÇAR</span>
-        <button class="step-btn step-btn--accent" id="btn-next" aria-label="Próxima cena">PRÓXIMA →</button>
-      </div>
-
-      <button class="audio-btn" id="btn-audio" aria-label="Ativar ou silenciar som ambiente" aria-pressed="false">
-        <span class="bars" aria-hidden="true">
-          <i></i><i></i><i></i><i></i>
-        </span>
-      </button>
-    </footer>
+    <!-- Ícone minimalista de ondas de áudio (canto inferior direito) -->
+    <button class="audio-btn" id="btn-audio" aria-label="Ativar ou silenciar som ambiente" aria-pressed="false">
+      <span class="bars" aria-hidden="true">
+        <i></i><i></i><i></i><i></i>
+      </span>
+    </button>
 
     <script src="./script.js"></script>
   </body>
