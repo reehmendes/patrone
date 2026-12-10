@@ -35,9 +35,10 @@
 
     <!-- Palco em tela cheia -->
     <div class="stage" id="stage">
-      <!-- Imagens 2K nítidas (pousos de cada cena) -->
+      <!-- Camada 2.5D viva (WebGL Depth Parallax + fallback img) -->
       <div class="media-layer still-layer" id="still-layer">
         <img id="still-img" src="./assets/cena1.webp" alt="Fábrica de Chocolates Patrone" />
+        <canvas id="depth-canvas" aria-hidden="true"></canvas>
       </div>
 
       <!-- Os 4 vídeos de transição pré-montados para scrubbing contínuo (frente e verso) -->
@@ -127,6 +128,7 @@
       </span>
     </button>
 
+    <script src="./depth25d.js"></script>
     <script src="./script.js"></script>
   </body>
 </html>

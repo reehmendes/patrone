@@ -2,30 +2,37 @@ const SCENES = [
   {
     copy: 'FUNDADA EM <strong>1913</strong> NA RUA CORONEL VEIGA, ENTRE A NEBLINA DA SERRA IMPERIAL.',
     image: './assets/cena1.webp',
+    depth: './assets/depth1.webp',
   },
   {
     copy: 'NO CALOR DOS <strong>TACHOS DE COBRE</strong>, A MOLDAGEM MANUAL PRESERVA UMA RECEITA CENTENÁRIA.',
     image: './assets/cena2.webp',
+    depth: './assets/depth2.webp',
   },
   {
     copy: 'DAS <strong>BARRAS DE PISTACHE</strong> AOS BOMBONS FINOS E FRUTAS BANHADAS NO CHOCOLATE ARTESANAL.',
     image: './assets/cena3.webp',
+    depth: './assets/depth3.webp',
   },
   {
     copy: 'TRADIÇÃO VIVA NO <strong>FESTIVAL DO CHOCOLATE</strong> E NAS RUAS DA CIDADE IMPERIAL DE PETRÓPOLIS.',
     image: './assets/cena4.webp',
+    depth: './assets/depth4.webp',
   },
   {
     copy: '<strong>PASSAPORTE IMPERIAL</strong> · TER–SEX 8H ÀS 17H · SÁB 8H ÀS 16H · VISITE A FÁBRICA EM PETRÓPOLIS.',
     image: './assets/cena5.webp',
+    depth: './assets/depth5.webp',
     hasCta: true,
   },
 ];
 
-const MAX_PROGRESS = SCENES.length - 1; // 0.0 -> 4.0
+const MAX_PROGRESS = SCENES.length - 1;
 
 const stillLayer = document.getElementById('still-layer');
 const stillImg = document.getElementById('still-img');
+const depthCanvas = document.getElementById('depth-canvas');
+const dustCanvas = document.getElementById('dust-canvas');
 const videos = Array.from(document.querySelectorAll('.scrub-video'));
 const lightFlash = document.getElementById('light-flash');
 const narrativeEl = document.getElementById('narrative');
@@ -36,25 +43,31 @@ const scrollHint = document.getElementById('scroll-hint');
 const btnEnter = document.getElementById('btn-enter');
 const btnHome = document.getElementById('btn-home');
 const btnAudio = document.getElementById('btn-audio');
+const preloaderFill = document.getElementById('preloader-fill');
+const preloaderPct = document.getElementById('preloader-pct');
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const depthStage = window.createDepthStage ? window.createDepthStage(depthCanvas) : null;
+const atmosphere = window.createLivingAtmosphere ? window.createLivingAtmosphere(dustCanvas) : null;
 
 let isIntro = true;
 let isAutoEntering = false;
 let hasUserScrolled = false;
 
-// Linha do tempo contínua (0.0 a 4.0) com inércia sedosa
 let targetProgress = 0;
 let smoothProgress = 0;
 let scrollVelocity = 0;
 let activeSceneIndex = 0;
 let activeSegIndex = -1;
+let isShowingStill = true;
 let snapTimer = null;
 
-const preloaderFill = document.getElementById('preloader-fill');
-const preloaderPct = document.getElementById('preloader-pct');
+// Ponteiro suavizado para paralaxe 2.5D (mouse + inclinação celular)
+const pointer = { tx: 0, ty: 0, x: 0, y: 0 };
 
-// Pré-carrega as 5 imagens WebP + o 1º vídeo com barra de progresso real
+// Pré-carregador editorial + carregamento dos pares (imagem + mapa de profundidade WebGL)
 (function runPreloader() {
-  const totalAssets = SCENES.length + 1; // 5 imagens WebP + transicao1.mp4
+  const totalAssets = SCENES.length + 1;
   let loaded = 0;
   let finished = false;
 
@@ -71,16 +84,18 @@ const preloaderPct = document.getElementById('preloader-pct');
     finished = true;
     if (preloaderFill) preloaderFill.style.width = '100%';
     if (preloaderPct) preloaderPct.textContent = '100%';
-    setTimeout(() => {
-      document.body.classList.remove('is-loading');
-    }, 320);
+    setTimeout(() => document.body.classList.remove('is-loading'), 300);
   }
 
-  SCENES.forEach((s) => {
-    const img = new Image();
-    img.onload = markLoaded;
-    img.onerror = markLoaded;
-    img.src = s.image;
+  SCENES.forEach((s, i) => {
+    if (depthStage) {
+      depthStage.loadPair(i, s.image, s.depth, markLoaded);
+    } else {
+      const img = new Image();
+      img.onload = markLoaded;
+      img.onerror = markLoaded;
+      img.src = s.image;
+    }
   });
 
   const firstVideo = videos[0];
@@ -102,7 +117,6 @@ const preloaderPct = document.getElementById('preloader-pct');
     markLoaded();
   }
 
-  // Segurança: libera em no máximo 3.2s mesmo em 3G/4G lento
   setTimeout(finishPreloader, 3200);
 })();
 
@@ -117,10 +131,10 @@ function setCaptionForScene(idx) {
     copyEl.innerHTML = scene.copy;
     ctaEl.hidden = !scene.hasCta;
     stillImg.src = scene.image;
+    if (depthStage) depthStage.setScene(idx);
   }
 }
 
-// Ímã gentil: se o usuário parar bem próximo de uma cena, assenta suavemente no quadro 2K exato
 function scheduleSoftSnap() {
   clearTimeout(snapTimer);
   snapTimer = setTimeout(() => {
@@ -132,10 +146,9 @@ function scheduleSoftSnap() {
   }, 550);
 }
 
-// Libera reprodução/scrubbing dos 4 vídeos no Safari (iPad/iPhone) dentro do clique inicial
 function unlockVideosForMobile() {
   videos.forEach((v, idx) => {
-    if (idx === 0) return; // vídeo 0 toca na entrada
+    if (idx === 0) return;
     const p = v.play();
     if (p && typeof p.then === 'function') {
       p.then(() => {
@@ -157,7 +170,6 @@ btnEnter.addEventListener('click', () => {
   enableAudio();
   unlockVideosForMobile();
 
-  // Breve clarão na fachada antes de entrar pela porta para o Ateliê de Cobre
   setTimeout(() => {
     const v0 = videos[0];
     if (!v0) {
@@ -172,6 +184,7 @@ btnEnter.addEventListener('click', () => {
 
     const onPlaying = () => {
       v0.removeEventListener('playing', onPlaying);
+      isShowingStill = false;
       stillLayer.classList.add('is-hidden');
       narrativeEl.classList.add('is-hidden');
     };
@@ -184,6 +197,7 @@ btnEnter.addEventListener('click', () => {
       targetProgress = 1;
       smoothProgress = 1;
       setCaptionForScene(1);
+      isShowingStill = true;
       stillLayer.classList.remove('is-hidden');
       narrativeEl.classList.remove('is-hidden');
     };
@@ -219,7 +233,6 @@ function onUserScrollDelta(delta) {
   scheduleSoftSnap();
 }
 
-// Mouse wheel / Trackpad (contínuo e proporcional à força da rolagem)
 window.addEventListener(
   'wheel',
   (e) => {
@@ -230,7 +243,6 @@ window.addEventListener(
   { passive: true }
 );
 
-// Touch drag contínuo (iPad e Celular)
 let lastTouchY = null;
 window.addEventListener(
   'touchstart',
@@ -261,7 +273,6 @@ window.addEventListener(
   { passive: true }
 );
 
-// Teclado (avança/volta 1 capítulo suavemente)
 window.addEventListener('keydown', (e) => {
   if (isIntro) {
     if (e.key === 'Enter' || e.key === ' ') btnEnter.click();
@@ -278,16 +289,59 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-/* ==================== LOOP PRINCIPAL 60FPS (LERP + SCRUBBING) ==================== */
+// Mouse + giroscópio para paralaxe 2.5D
+if (!reducedMotion) {
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    pointer.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+    pointer.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+  });
+
+  window.addEventListener(
+    'deviceorientation',
+    (e) => {
+      if (e.gamma == null || e.beta == null) return;
+      pointer.tx = clamp(e.gamma / 28, -1, 1);
+      pointer.ty = clamp((e.beta - 45) / 28, -1, 1);
+    },
+    { passive: true }
+  );
+}
+
+/* ==================== LOOP PRINCIPAL 60FPS (2.5D VIVO + SCRUBBING) ==================== */
 let lastFrameTime = performance.now();
 
 function tick(now) {
   const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
   lastFrameTime = now;
 
+  // Suaviza ponteiro + respiração automática contínua (a cena NUNCA congela!)
+  const pEase = 1 - Math.exp(-5 * dt);
+  pointer.x += (pointer.tx - pointer.x) * pEase;
+  pointer.y += (pointer.ty - pointer.y) * pEase;
+
+  const breatheX = reducedMotion ? 0 : Math.sin(now * 0.00062) * 0.42;
+  const breatheY = reducedMotion ? 0 : Math.cos(now * 0.00046) * 0.3;
+  const ox = (pointer.x * 0.72 + breatheX) * 0.032;
+  const oy = (pointer.y * 0.72 + breatheY) * 0.022;
+
+  // Renderiza profundidade 2.5D real em WebGL sempre que a cena parada estiver visível
+  if (depthStage && isShowingStill) {
+    const rendered = depthStage.render(ox, oy);
+    if (rendered && !depthCanvas.classList.contains('is-ready')) {
+      depthCanvas.classList.add('is-ready');
+    }
+  }
+
+  // Caixa narrativa flutua em plano 2.5D independente (efeito Santioni)
+  if (!isIntro && isShowingStill && !reducedMotion) {
+    const cx = (-pointer.x * 7 - breatheX * 3).toFixed(1);
+    const cy = (-pointer.y * 5 - breatheY * 2).toFixed(1);
+    narrativeEl.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+  }
+
   if (!isIntro) {
     if (isAutoEntering) {
-      // Sincroniza progresso com o vídeo de abertura tocando nativamente
       const v0 = videos[0];
       if (v0.duration > 0) {
         smoothProgress = clamp(v0.currentTime / v0.duration, 0, 1);
@@ -295,7 +349,6 @@ function tick(now) {
       }
       scrollVelocity = 0.45;
     } else {
-      // Amortecimento exponencial sedoso (estilo Lenis)
       const prev = smoothProgress;
       const ease = 1 - Math.exp(-7.5 * dt);
       smoothProgress += (targetProgress - smoothProgress) * ease;
@@ -303,12 +356,14 @@ function tick(now) {
         smoothProgress = targetProgress;
       }
       scrollVelocity = (smoothProgress - prev) / Math.max(dt, 0.001);
-
       renderTimeline(smoothProgress);
     }
-
-    // Barra lateral contínua (0% a 100%)
     railFill.style.height = `${(smoothProgress / MAX_PROGRESS) * 100}%`;
+  }
+
+  // Atmosfera viva específica da cena (névoa, vapor nos tachos, brilhos, lanternas, luminárias + poeira)
+  if (atmosphere) {
+    atmosphere.render(now, activeSceneIndex, scrollVelocity, !isShowingStill);
   }
 
   requestAnimationFrame(tick);
@@ -317,9 +372,9 @@ function tick(now) {
 function renderTimeline(progress) {
   const nearest = Math.round(progress);
   const distToNearest = Math.abs(progress - nearest);
-  const isAtStill = distToNearest < 0.035;
+  const atStill = distToNearest < 0.035;
+  isShowingStill = atStill;
 
-  // Atualiza legenda e imagem 2K quando perto de uma cena
   if (distToNearest < 0.18) {
     setCaptionForScene(nearest);
     narrativeEl.classList.remove('is-hidden');
@@ -327,13 +382,9 @@ function renderTimeline(progress) {
     narrativeEl.classList.add('is-hidden');
   }
 
-  if (isAtStill) {
-    stillLayer.classList.remove('is-hidden');
-  } else {
-    stillLayer.classList.add('is-hidden');
-  }
+  if (atStill) stillLayer.classList.remove('is-hidden');
+  else stillLayer.classList.add('is-hidden');
 
-  // Determina qual dos 4 vídeos (0..3) corresponde ao trecho atual
   const seg = Math.min(videos.length - 1, Math.max(0, Math.floor(progress)));
   const frac = clamp(progress - seg, 0, 1);
 
@@ -348,7 +399,6 @@ function renderTimeline(progress) {
   const vid = videos[seg];
   if (vid && vid.readyState >= 1 && vid.duration > 0) {
     const desiredTime = clamp(frac * vid.duration, 0, Math.max(0, vid.duration - 0.04));
-    // Só atualiza o frame se houver diferença real e o decoder não estiver ocupado
     if (!vid.seeking && Math.abs(vid.currentTime - desiredTime) > 0.025) {
       vid.currentTime = desiredTime;
     }
@@ -357,17 +407,7 @@ function renderTimeline(progress) {
 
 requestAnimationFrame(tick);
 
-/* ==================== PARALAXE 2.5D COM O MOUSE ==================== */
-if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  window.addEventListener('pointermove', (e) => {
-    if (isIntro || isAutoEntering || e.pointerType !== 'mouse') return;
-    const nx = e.clientX / window.innerWidth - 0.5;
-    const ny = e.clientY / window.innerHeight - 0.5;
-    stillImg.style.transform = `scale(1.075) translate(${(-nx * 18).toFixed(1)}px, ${(-ny * 12).toFixed(1)}px)`;
-  });
-}
-
-/* ==================== ÁUDIO AMBIENTE PROCEDURAL (Web Audio) ==================== */
+/* ==================== ÁUDIO AMBIENTE PROCEDURAL ==================== */
 let audioCtx = null;
 let masterGain = null;
 let audioOn = false;
@@ -427,65 +467,5 @@ btnAudio.addEventListener('click', () => {
   if (audioOn) disableAudio();
   else enableAudio();
 });
-
-/* ==================== POEIRA DOURADA REATIVA À VELOCIDADE DO SCROLL ==================== */
-(function initDust() {
-  const canvas = document.getElementById('dust-canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let w = 0;
-  let h = 0;
-  let motes = [];
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-  const spawn = (anywhere, atTop = false) => ({
-    x: Math.random() * w,
-    y: anywhere ? Math.random() * h : atTop ? -10 : h + 10,
-    r: Math.pow(Math.random(), 2.8) * 2.2 + 0.4,
-    vy: Math.random() * 0.22 + 0.06,
-    vx: (Math.random() - 0.5) * 0.14,
-    phase: Math.random() * Math.PI * 2,
-    a: Math.random() * 0.5 + 0.2,
-  });
-
-  function resize() {
-    w = window.innerWidth;
-    h = window.innerHeight;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = Math.min(60, Math.max(24, Math.round((w * h) / 26000)));
-    motes = Array.from({ length: count }, () => spawn(true));
-  }
-
-  function frame(t) {
-    ctx.clearRect(0, 0, w, h);
-    ctx.globalCompositeOperation = 'lighter';
-    const boost = clamp(scrollVelocity * 3.2, -5, 5);
-    for (const m of motes) {
-      m.y -= m.vy + boost * (0.4 + m.r * 0.35);
-      m.x += m.vx + Math.sin(t * 0.0005 + m.phase) * 0.14;
-      if (m.y < -14) Object.assign(m, spawn(false, false));
-      else if (m.y > h + 14) Object.assign(m, spawn(false, true));
-      const twinkle = 0.6 + 0.4 * Math.sin(t * 0.002 + m.phase * 3);
-      const radius = m.r * 4.5;
-      const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, radius);
-      g.addColorStop(0, `rgba(255, 228, 165, ${m.a * twinkle})`);
-      g.addColorStop(0.3, `rgba(212, 169, 98, ${m.a * twinkle * 0.4})`);
-      g.addColorStop(1, 'rgba(212, 169, 98, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (!reduced) requestAnimationFrame(frame);
-  }
-
-  resize();
-  window.addEventListener('resize', resize);
-  requestAnimationFrame(frame);
-})();
 
 setCaptionForScene(0);

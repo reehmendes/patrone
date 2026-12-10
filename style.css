@@ -140,8 +140,23 @@ body.is-loading .intro-overlay {
   opacity: 0;
 }
 
-#still-img {
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), filter 1.8s ease;
+#still-img,
+#depth-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: filter 1.8s ease;
+}
+
+#depth-canvas {
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.4s ease, filter 1.8s ease;
+}
+
+#depth-canvas.is-ready {
+  opacity: 1;
 }
 
 .videos-layer {
@@ -159,9 +174,9 @@ body.is-loading .intro-overlay {
 }
 
 /* Penumbra inicial */
-body.is-intro #still-img {
+body.is-intro #still-img,
+body.is-intro #depth-canvas {
   filter: brightness(0.3) contrast(1.18) saturate(0.68);
-  transform: scale(1.1);
 }
 
 .twilight-veil {
