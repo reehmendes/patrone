@@ -401,6 +401,113 @@ body:not(.is-intro) .intro-overlay {
   background: #fffaf0;
 }
 
+/* ==================== BOTÃO CIRCULAR "SEGURE" (ESTILO SANTIONI) ==================== */
+.hold-orb {
+  position: fixed;
+  z-index: 26;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(245, 240, 230, 0.94);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transform: translate(-50%, -50%) scale(1);
+  box-shadow: 0 12px 34px rgba(16, 10, 8, 0.42);
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.4s ease,
+    width 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.3s ease;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hold-orb:hover {
+  transform: translate(-50%, -50%) scale(1.07);
+  background: #fffcf5;
+}
+
+.hold-orb.is-hidden,
+body.is-intro .hold-orb {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.7);
+  pointer-events: none;
+}
+
+/* Enquanto segura: encolhe num ponto branco minimalista (como no Santioni) */
+.hold-orb.is-holding {
+  width: 26px;
+  height: 26px;
+  background: var(--paper);
+  box-shadow: 0 0 0 10px rgba(245, 240, 230, 0.2), 0 0 28px rgba(212, 169, 98, 0.65);
+}
+
+.hold-orb.is-holding .hold-label {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+.hold-ring {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.hold-ring-bg {
+  fill: none;
+  stroke: rgba(245, 240, 230, 0.28);
+  stroke-width: 1.5;
+}
+
+.hold-ring-fill {
+  fill: none;
+  stroke: var(--rose);
+  stroke-width: 2.5;
+  stroke-dasharray: 352;
+  stroke-dashoffset: 352;
+  transition: stroke-dashoffset 0.08s linear;
+}
+
+.hold-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+  transition: opacity 0.2s ease, transform 0.25s ease;
+  pointer-events: none;
+}
+
+/* Carimbo vintage do Passaporte Imperial (Cena 5) */
+.passport-stamp {
+  position: fixed;
+  left: 43%;
+  top: 76%;
+  z-index: 24;
+  color: #8f2d3b;
+  background: rgba(245, 240, 230, 0.72);
+  border-radius: 50%;
+  padding: 4px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(1.7) rotate(-14deg);
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  filter: drop-shadow(0 8px 20px rgba(22, 16, 14, 0.38));
+}
+
+.passport-stamp.is-stamped {
+  opacity: 0.92;
+  transform: translate(-50%, -50%) scale(1) rotate(-9deg);
+}
+
 /* ==================== LEGENDA EDITORIAL ENXUTA ==================== */
 .caption {
   position: fixed;

@@ -235,7 +235,7 @@ window.createLivingAtmosphere = function createLivingAtmosphere(canvas) {
     drawGlow(nx, ny, size * 2.2, 255, 224, 150, alpha * 0.45);
   }
 
-  function render(t, sceneIndex, scrollVelocity, isTransitioning) {
+  function render(t, sceneIndex, scrollVelocity, isTransitioning, holdPower = 0) {
     ctx.clearRect(0, 0, w, h);
 
     // 1. Efeitos atmosféricos específicos quando a cena está em foco
@@ -281,11 +281,11 @@ window.createLivingAtmosphere = function createLivingAtmosphere(canvas) {
         ctx.restore();
 
         for (const p of steamPuffs) {
-          p.y -= p.vy;
+          p.y -= p.vy * (1 + holdPower * 1.4);
           p.x += p.vx + Math.sin(t * 0.0015 + p.phase) * 0.25;
-          p.life += 0.0055;
+          p.life += 0.0055 * (1 + holdPower * 0.9);
           if (p.life >= 1 || p.y < h * 0.12) Object.assign(p, spawnSteam(false));
-          const fade = Math.sin(p.life * Math.PI) * 0.14;
+          const fade = Math.sin(p.life * Math.PI) * (0.14 + holdPower * 0.14);
           const r = p.r * (0.7 + p.life * 0.9);
           const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
           g.addColorStop(0, `rgba(255, 245, 232, ${fade})`);
@@ -294,6 +294,51 @@ window.createLivingAtmosphere = function createLivingAtmosphere(canvas) {
           ctx.beginPath();
           ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
           ctx.fill();
+        }
+
+        // HOLD & POUR na Cena 2: fio vivo de chocolate quente escorrendo da jarra para o molde!
+        if (holdPower > 0.02) {
+          const sx = w * 0.625;
+          const sy = h * 0.565;
+          const ex = w * 0.618;
+          const ey = h * 0.685;
+
+          // Brilho dourado aquecendo o centro do ateliê
+          ctx.globalCompositeOperation = 'lighter';
+          drawGlow(0.62, 0.62, Math.min(w, h) * (0.2 + holdPower * 0.18), 255, 198, 112, holdPower * 0.24);
+
+          // Fluxo contínuo de chocolate derretido
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.save();
+          const streamGrad = ctx.createLinearGradient(sx, sy, ex, ey);
+          streamGrad.addColorStop(0, `rgba(110, 52, 24, ${0.88 * holdPower})`);
+          streamGrad.addColorStop(0.5, `rgba(168, 92, 42, ${0.95 * holdPower})`);
+          streamGrad.addColorStop(1, `rgba(82, 34, 16, ${0.9 * holdPower})`);
+          ctx.strokeStyle = streamGrad;
+          ctx.lineWidth = 4 + holdPower * 5.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          const wobble = Math.sin(t * 0.014) * 3.5 * holdPower;
+          ctx.quadraticCurveTo(sx + wobble, (sy + ey) * 0.5, ex, ey);
+          ctx.stroke();
+
+          // Fio de brilho especular no chocolate líquido
+          ctx.strokeStyle = `rgba(255, 224, 168, ${0.55 * holdPower})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(sx - 1.5, sy + 2);
+          ctx.quadraticCurveTo(sx - 1.5 + wobble * 0.8, (sy + ey) * 0.5, ex - 1, ey - 2);
+          ctx.stroke();
+
+          // Ondinhas no molde onde o chocolate cai
+          const rippleR = (8 + ((t * 0.04) % 18)) * holdPower;
+          ctx.strokeStyle = `rgba(255, 214, 145, ${(1 - rippleR / 26) * 0.55 * holdPower})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(ex, ey, rippleR * 1.6, rippleR * 0.55, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
       } else if (sceneIndex === 2) {
         // Cena 3: Brilhos dourados cintilando na barra de pistache, bombons e balança
@@ -321,9 +366,31 @@ window.createLivingAtmosphere = function createLivingAtmosphere(canvas) {
           [0.78, 0.48, 4.4],
         ];
         lamps.forEach(([lx, ly, ph]) => {
-          const pulse = 0.14 + 0.07 * Math.sin(t * 0.0026 + ph);
-          drawGlow(lx, ly, Math.min(w, h) * 0.11, 255, 206, 118, pulse);
+          const pulse = (0.14 + 0.07 * Math.sin(t * 0.0026 + ph)) * (1 + holdPower * 1.4);
+          drawGlow(lx, ly, Math.min(w, h) * (0.11 + holdPower * 0.07), 255, 206, 118, pulse);
         });
+
+        // HOLD na Cena 4 (estilo AntiGravity do Santioni): espiral de linhas cinéticas e faíscas douradas!
+        if (holdPower > 0.02) {
+          const cx = w * 0.68;
+          const cy = h * 0.58;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.0016);
+          const rays = 18;
+          for (let i = 0; i < rays; i++) {
+            const ang = (i / rays) * Math.PI * 2;
+            const r1 = 55 + ((t * 0.09 + i * 24) % 160);
+            const r2 = r1 + 38 + holdPower * 42;
+            ctx.strokeStyle = `rgba(255, 224, 155, ${0.32 * holdPower})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+            ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
       } else if (sceneIndex === 4) {
         // Cena 5: Luminárias pendentes aconchegantes + brilho no sininho de latão
         ctx.globalCompositeOperation = 'lighter';
@@ -336,9 +403,9 @@ window.createLivingAtmosphere = function createLivingAtmosphere(canvas) {
       }
     }
 
-    // 2. Poeira dourada contínua reativa ao scroll
+    // 2. Poeira dourada contínua reativa ao scroll e ao gesto HOLD
     ctx.globalCompositeOperation = 'lighter';
-    const boost = Math.max(-5, Math.min(5, scrollVelocity * 3.2));
+    const boost = Math.max(-5, Math.min(5, scrollVelocity * 3.2)) + holdPower * 2.4;
     for (const m of motes) {
       m.y -= m.vy + boost * (0.4 + m.r * 0.35);
       m.x += m.vx + Math.sin(t * 0.0005 + m.phase) * 0.14;

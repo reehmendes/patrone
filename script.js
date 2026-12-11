@@ -8,6 +8,7 @@ const SCENES = [
     copy: 'NO CALOR DOS <strong>TACHOS DE COBRE</strong>, A MOLDAGEM MANUAL PRESERVA UMA RECEITA CENTENÁRIA.',
     image: './assets/cena2.webp',
     depth: './assets/depth2.webp',
+    hold: { label: 'SEGURE<br/>PARA SERVIR', x: '62%', y: '48%', type: 'pour' },
   },
   {
     copy: 'DAS <strong>BARRAS DE PISTACHE</strong> AOS BOMBONS FINOS E FRUTAS BANHADAS NO CHOCOLATE ARTESANAL.',
@@ -18,11 +19,13 @@ const SCENES = [
     copy: 'TRADIÇÃO VIVA NO <strong>FESTIVAL DO CHOCOLATE</strong> E NAS RUAS DA CIDADE IMPERIAL DE PETRÓPOLIS.',
     image: './assets/cena4.webp',
     depth: './assets/depth4.webp',
+    hold: { label: 'SEGURE', x: '24%', y: '58%', type: 'festival' },
   },
   {
     copy: '<strong>PASSAPORTE IMPERIAL</strong> · TER–SEX 8H ÀS 17H · SÁB 8H ÀS 16H · VISITE A FÁBRICA EM PETRÓPOLIS.',
     image: './assets/cena5.webp',
     depth: './assets/depth5.webp',
+    hold: { label: 'SEGURE<br/>CARIMBAR', x: '50%', y: '72%', type: 'stamp' },
     hasCta: true,
   },
 ];
@@ -45,6 +48,10 @@ const btnHome = document.getElementById('btn-home');
 const btnAudio = document.getElementById('btn-audio');
 const preloaderFill = document.getElementById('preloader-fill');
 const preloaderPct = document.getElementById('preloader-pct');
+const holdOrb = document.getElementById('hold-orb');
+const holdLabel = document.getElementById('hold-label');
+const holdRingFill = document.getElementById('hold-ring-fill');
+const passportStamp = document.getElementById('passport-stamp');
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const depthStage = window.createDepthStage ? window.createDepthStage(depthCanvas) : null;
@@ -61,6 +68,12 @@ let activeSceneIndex = 0;
 let activeSegIndex = -1;
 let isShowingStill = true;
 let snapTimer = null;
+
+// Estado dos gestos "SEGURE" (estilo Santioni Spirits)
+let isHolding = false;
+let holdStartTime = 0;
+let holdPower = 0; // 0.0 -> 1.0 em tempo real (1.1s)
+let passportStamped = false;
 
 // Ponteiro suavizado para paralaxe 2.5D (mouse + inclinação celular)
 const pointer = { tx: 0, ty: 0, x: 0, y: 0 };
@@ -132,8 +145,42 @@ function setCaptionForScene(idx) {
     ctaEl.hidden = !scene.hasCta;
     stillImg.src = scene.image;
     if (depthStage) depthStage.setScene(idx);
+    updateHoldOrb(idx);
   }
 }
+
+function updateHoldOrb(idx) {
+  const scene = SCENES[idx];
+  if (!scene.hold || (scene.hold.type === 'stamp' && passportStamped)) {
+    holdOrb.classList.add('is-hidden');
+  } else {
+    holdOrb.style.left = scene.hold.x;
+    holdOrb.style.top = scene.hold.y;
+    holdLabel.innerHTML = scene.hold.label;
+    if (isShowingStill && !isIntro) holdOrb.classList.remove('is-hidden');
+  }
+  passportStamp.classList.toggle('is-stamped', idx === 4 && passportStamped);
+}
+
+// Eventos do botão circular SEGURE (mouse + toque iPad/celular)
+function startHold(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  if (isIntro || !isShowingStill || !SCENES[activeSceneIndex].hold) return;
+  isHolding = true;
+  holdStartTime = performance.now() - holdPower * 1100;
+  holdOrb.classList.add('is-holding');
+}
+
+function endHold() {
+  if (!isHolding) return;
+  isHolding = false;
+  holdOrb.classList.remove('is-holding');
+}
+
+holdOrb.addEventListener('pointerdown', startHold);
+window.addEventListener('pointerup', endHold);
+window.addEventListener('pointercancel', endHold);
 
 function scheduleSoftSnap() {
   clearTimeout(snapTimer);
@@ -361,9 +408,38 @@ function tick(now) {
     railFill.style.height = `${(smoothProgress / MAX_PROGRESS) * 100}%`;
   }
 
-  // Atmosfera viva específica da cena (névoa, vapor nos tachos, brilhos, lanternas, luminárias + poeira)
+  // Atualiza progresso do gesto SEGURE em tempo real (exatos 1.1s em qualquer dispositivo)
+  if (isHolding && isShowingStill) {
+    holdPower = clamp((now - holdStartTime) / 1100, 0, 1);
+  } else {
+    holdPower = Math.max(0, holdPower - dt * 2.2);
+  }
+
+  // Atualiza anel de progresso do botão SEGURE
+  if (holdRingFill) {
+    holdRingFill.style.strokeDashoffset = `${352 * (1 - holdPower)}`;
+  }
+
+  // Cena 5: ao segurar até 92%, carimba o Passaporte Imperial!
+  const currentHold = SCENES[activeSceneIndex]?.hold;
+  if (currentHold?.type === 'stamp' && !passportStamped && holdPower > 0.92) {
+    passportStamped = true;
+    endHold();
+    holdOrb.classList.add('is-hidden');
+    passportStamp.classList.add('is-stamped');
+    playStampThump();
+  }
+
+  // Mostra/esconde o botão SEGURE conforme a cena está parada ou em transição
+  if (!isIntro && isShowingStill && currentHold && !(currentHold.type === 'stamp' && passportStamped)) {
+    holdOrb.classList.remove('is-hidden');
+  } else {
+    holdOrb.classList.add('is-hidden');
+  }
+
+  // Atmosfera viva específica da cena + resposta ao gesto SEGURE
   if (atmosphere) {
-    atmosphere.render(now, activeSceneIndex, scrollVelocity, !isShowingStill);
+    atmosphere.render(now, activeSceneIndex, scrollVelocity, !isShowingStill, holdPower);
   }
 
   requestAnimationFrame(tick);
@@ -461,6 +537,22 @@ function disableAudio() {
   masterGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.35);
   audioOn = false;
   btnAudio.setAttribute('aria-pressed', 'false');
+}
+
+// Som tátil sutil de carimbo no Passaporte Imperial
+function playStampThump() {
+  if (!audioOn || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(140, now);
+  osc.frequency.exponentialRampToValueAtTime(48, now + 0.14);
+  g.gain.setValueAtTime(0.28, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.17);
 }
 
 btnAudio.addEventListener('click', () => {
